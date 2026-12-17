@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# builds every kustomization and resourceset and checks the output against its schemas. only needs docker.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -15,8 +14,9 @@ CRD_SCHEMAS=https://raw.githubusercontent.com/datreeio/CRDs-catalog/a156431e79b7
 export MSYS_NO_PATHCONV=1
 repo=$(pwd -W 2>/dev/null || pwd)
 
+# secrets are skipped: -strict rejects the sops metadata on encrypted ones
 kubeconform() {
-  docker run --rm -i "$KUBECONFORM_IMAGE" -strict -summary \
+  docker run --rm -i "$KUBECONFORM_IMAGE" -strict -summary -skip Secret \
     -kubernetes-version "$KUBERNETES_VERSION" \
     -schema-location default \
     -schema-location "$CRD_SCHEMAS/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"

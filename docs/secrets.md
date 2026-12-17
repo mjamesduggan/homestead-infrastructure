@@ -1,49 +1,41 @@
 # secrets
 
-secrets are encrypted with [sops](https://getsops.io/) and an age key. the public key lives here, in `.sops.yaml`. the private key stays in homestead, which hands it to flux.
+this repo is public, so secrets go in encrypted with [sops](https://getsops.io/) and an age key. the private key and the tools live in homestead: making the key, running sops and editing a secret are in [homestead's docs/secrets.md](https://github.com/mjamesduggan/homestead/blob/main/docs/secrets.md). this page is what this repo owns.
 
-run `sops` from homestead's runner, with the private key available to it.
+## the rules
 
-## first-time setup
+[.sops.yaml](../.sops.yaml) encrypts any `*.sops.yml` file, and only its `data` and `stringData`, with the age public key, so metadata stays readable in diffs.
 
-the proxmox csi plugin can't start without its token, and everything after it waits. so do this before the first deploy.
+## adding a secret
 
-1. add `.sops.yaml` to the repo root, with your public key:
+- name it `<something>.sops.yml`, next to whatever uses it, and create it with `sops edit`
+- list it in the `kustomization.yml` next to it
+- the kustomization that applies it needs `decryption` with the `sops-age` secret, like `infrastructure-controllers` has
+- check it's encrypted before committing: values are `ENC[...]`, with a `sops:` block at the bottom
 
-   ```yaml
-   creation_rules:
-     - path_regex: \.sops\.yml$
-       encrypted_regex: ^(data|stringData)$
-       age: <your age public key>
-   ```
+## the secrets
 
-2. create the secret. `sops edit` opens an editor and encrypts when you save, so the token never lands in the repo in plain text:
+### proxmox csi
 
-   ```bash
-   sops edit infrastructure/controllers/proxmox-csi/values.sops.yml
-   ```
+`infrastructure/controllers/proxmox-csi/values.sops.yml`: the proxmox connection for the csi plugin. it has to exist before the first deploy: the plugin can't start without it, and everything after it waits. the HelmRelease reads it with `valuesFrom`, and helm merges it with the inline values (`features.provider: capmox` is already there, so don't repeat it). before encryption:
 
-   ```yaml
-   apiVersion: v1
-   kind: Secret
-   metadata:
-     name: proxmox-csi-values
-     namespace: flux-system
-   stringData:
-     values.yaml: |
-       config:
-         clusters:
-           - url: https://<proxmox address>:8006/api2/json
-             # true if proxmox still has its self-signed certificate
-             insecure: true
-             token_id: kubernetes-csi@pve!csi
-             token_secret: <the token>
-             # same as csi_region
-             region: <proxmox cluster name>
-   ```
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: proxmox-csi-values
+  namespace: flux-system
+stringData:
+  values.yaml: |
+    config:
+      clusters:
+        - url: https://<proxmox address>:8006/api2/json
+          # true while proxmox has its self-signed certificate
+          insecure: true
+          token_id: kubernetes-csi@pve!csi
+          token_secret: <the csi token>
+          # the pvecm cluster name, same as csi_region
+          region: <proxmox cluster name>
+```
 
-3. add `values.sops.yml` to [its kustomization.yml](../infrastructure/controllers/proxmox-csi/kustomization.yml).
-
-## adding another secret
-
-name it `<something>.sops.yml`, create it with `sops edit`, and list it in the `kustomization.yml` next to it.
+`token_id` and `token_secret` are the csi user's token, made by hand in homestead's docs/proxmox-setup.md.

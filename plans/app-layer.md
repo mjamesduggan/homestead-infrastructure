@@ -5,8 +5,9 @@ flux runs everything on homestead's cluster from two repos. this one is the plat
 ## where things stand
 
 - **homestead already has:** the rke2 cluster on proxmox, built by cluster api. a storage layer outside the cluster that `down` never touches: an nfs vm whose data disk belongs to a vm that's never started, so the files outlive the cluster and the nfs vm. the proxmox csi plugin's user, role and token are made by hand (homestead's docs/proxmox-setup.md), and it was checked to make, attach and grow volumes. nodes carry the `topology.kubernetes.io/region` and `zone` labels the csi plugin needs.
-- **homestead will add:** the app disks (see [decided](#decided)), `flux`, `sops` and `age` in its runner, and the age key (private key gitignored there, public key here). then tofu bootstraps flux with upstream's [flux-operator-bootstrap](https://github.com/controlplaneio-fluxcd/terraform-kubernetes-flux-operator-bootstrap) module, pointed at this repo's `clusters/homestead` path. it hands in the `sops-age` secret and the box-specific values (as the `flux-runtime-info` configmap).
-- **these repos:** phase 1 is built, apart from the encrypted proxmox token. nothing deployed yet.
+- **homestead has added** `flux`, `sops` and `age` to its runner, and the age key (private key gitignored there, public key here), on its phase 2 branch.
+- **homestead will add:** the app disks (see [decided](#decided)). then tofu bootstraps flux with upstream's [flux-operator-bootstrap](https://github.com/controlplaneio-fluxcd/terraform-kubernetes-flux-operator-bootstrap) module, pointed at this repo's `clusters/homestead` path. it hands in the `sops-age` secret and the box-specific values (as the `flux-runtime-info` configmap).
+- **these repos:** phase 1 is built, encrypted proxmox token included. nothing deployed yet.
 
 ## the end state
 
@@ -59,8 +60,7 @@ each phase is one pr in each repo with a VERSION bump, and stops for a look befo
 
 - everything in the end state above, plus pr checks in ci: `kustomize build` every path, render every `ResourceSet`, and validate it all with kubeconform, using upstream's own images, pinned.
 - versions pinned (flux and the flux operator exact, charts exact, images by tag + digest), newest at least two weeks old. as of 2026-12-17 that's flux v2.10.1 and flux operator v0.64.0.
-- needs homestead's runner to have `sops` and `age`, and the age key to exist, before anything gets encrypted.
-- **still to do:** `.sops.yaml` and the proxmox token ([docs/secrets.md](../docs/secrets.md)).
+- `.sops.yaml` and the encrypted proxmox token ([docs/secrets.md](../docs/secrets.md)), made with homestead's runner and age key.
 - **verify:** every path builds and passes kubeconform. nothing deploys yet.
 
 ### phase 2: live on the cluster (homestead phase 3)
@@ -69,6 +69,7 @@ homestead makes the app disks, then its tofu bootstraps flux, which syncs this r
 
 - **verify:**
   - `flux get all -A` is ready, and flux has taken over its own operator and `FluxInstance`.
+  - flux decrypts the proxmox token, and the csi plugin connects to proxmox with it.
   - plex's `Kustomization` runs as `plex/flux`, and that account can't change anything outside the `plex` namespace.
   - plex answers on its load balancer ip and plays media from the nfs vm.
   - the real test: homestead's `down.yml`, check proxmox still has the nfs vm and plex's config disk, `up.yml`, and plex comes back claimed, with its library and watch history.
