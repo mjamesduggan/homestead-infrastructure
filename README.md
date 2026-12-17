@@ -4,8 +4,6 @@ the platform layer of [homestead](https://github.com/mjamesduggan/homestead)'s c
 
 homestead installs flux the first time. after that, merging a pr here is the deploy.
 
-before the first deploy, do the one-time [secrets setup](docs/secrets.md).
-
 ## check your changes
 
 all you need is docker:
