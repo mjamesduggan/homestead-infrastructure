@@ -11,7 +11,7 @@ this repo is public, so secrets go in encrypted with [sops](https://getsops.io/)
 - name it `<something>.sops.yml`, next to whatever uses it, and create it with `sops edit`
 - list it in the `kustomization.yml` next to it
 - the kustomization that applies it needs `decryption` with the `sops-age` secret, like `infrastructure-controllers` has
-- check it's encrypted before committing: values are `ENC[...]`, with a `sops:` block at the bottom
+- check it's encrypted before committing: values are `ENC[...]`, with a `sops:` block at the bottom. `scripts/validate.sh` fails on any Secret that isn't a `*.sops.yml` or isn't encrypted.
 
 ## the secrets
 
