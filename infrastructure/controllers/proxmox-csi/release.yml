@@ -1,0 +1,43 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: proxmox-csi-plugin
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: oci://ghcr.io/sergelogvinov/charts/proxmox-csi-plugin
+  ref:
+    tag: 0.5.17
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: proxmox-csi-plugin
+  namespace: flux-system
+spec:
+  interval: 1h
+  releaseName: proxmox-csi-plugin
+  targetNamespace: csi-proxmox
+  storageNamespace: csi-proxmox
+  serviceAccountName: helm-controller
+  install:
+    strategy:
+      name: RetryOnFailure
+  upgrade:
+    strategy:
+      name: RetryOnFailure
+  chartRef:
+    kind: OCIRepository
+    name: proxmox-csi-plugin
+  # the proxmox address and token (config.clusters). see docs/secrets.md
+  valuesFrom:
+    - kind: Secret
+      name: proxmox-csi-values
+  values:
+    config:
+      features:
+        # finds vms by smbios uuid, since capmox's provider ids don't have the vmid
+        provider: capmox

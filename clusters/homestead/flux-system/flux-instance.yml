@@ -1,0 +1,38 @@
+# homestead's tofu applies the same FluxInstance for the first install. keep the two the same.
+apiVersion: fluxcd.controlplane.io/v1
+kind: FluxInstance
+metadata:
+  name: flux
+  namespace: flux-system
+spec:
+  distribution:
+    version: "2.10.1"
+    registry: ghcr.io/fluxcd
+  cluster:
+    type: kubernetes
+    size: small
+    multitenant: true
+    tenantDefaultServiceAccount: flux
+  sync:
+    kind: GitRepository
+    url: https://github.com/mjamesduggan/homestead-infrastructure.git
+    ref: refs/heads/main
+    path: clusters/homestead
+  kustomize:
+    patches:
+      - target:
+          kind: Kustomization
+          name: flux-system
+        patch: |
+          - op: add
+            path: /spec/decryption
+            value:
+              provider: sops
+              secretRef:
+                name: sops-age
+          - op: add
+            path: /spec/postBuild
+            value:
+              substituteFrom:
+                - kind: ConfigMap
+                  name: flux-runtime-info

@@ -1,0 +1,62 @@
+# volumes live here, not in homestead-apps, because a tenant can't create cluster-wide objects. claimRef saves each one for plex's claim.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: plex-config
+  annotations:
+    csi.proxmox.sinextra.dev/lifecycle: keep
+spec:
+  capacity:
+    # has to match the real disk's size
+    storage: 20Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: proxmox
+  claimRef:
+    namespace: plex
+    name: plex-config
+  csi:
+    driver: csi.proxmox.sinextra.dev
+    fsType: ext4
+    # homestead makes this disk before flux starts. the plugin formats it if it's blank.
+    volumeHandle: ${csi_region}/${csi_zone}/local-lvm/vm-9999-plex-config
+    volumeAttributes:
+      storage: local-lvm
+      ssd: "true"
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: topology.kubernetes.io/region
+              operator: In
+              values:
+                - ${csi_region}
+            - key: topology.kubernetes.io/zone
+              operator: In
+              values:
+                - ${csi_zone}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: plex-media
+spec:
+  capacity:
+    # nfs doesn't enforce this, the field's just required
+    storage: 500Gi
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: nfs
+  claimRef:
+    namespace: plex
+    name: plex-media
+  mountOptions:
+    - nfsvers=4.1
+  csi:
+    driver: nfs.csi.k8s.io
+    volumeHandle: plex-media
+    volumeAttributes:
+      server: ${nfs_server}
+      share: /srv/media
